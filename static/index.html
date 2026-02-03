@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>File Sorter</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 480px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+      color: #1a1a1a;
+    }
+    h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    p.sub { color: #666; font-size: 0.9rem; margin-bottom: 1.5rem; }
+    label { display: block; font-weight: 500; margin-bottom: 0.35rem; }
+    input[type="text"] {
+      width: 100%;
+      padding: 0.6rem 0.75rem;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 1rem;
+      margin-bottom: 1rem;
+    }
+    input[type="text"]:focus {
+      outline: none;
+      border-color: #0066cc;
+      box-shadow: 0 0 0 2px rgba(0,102,204,0.2);
+    }
+    .input-group {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+    .input-group input {
+      flex: 1;
+      margin-bottom: 0;
+    }
+    .input-group button {
+      width: auto;
+      padding: 0.6rem 1rem;
+    }
+    .checkbox-group {
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .checkbox-group input[type="checkbox"] {
+      width: auto;
+      cursor: pointer;
+    }
+    .checkbox-group label {
+      margin: 0;
+      font-weight: normal;
+      cursor: pointer;
+    }
+    .selected-folder {
+      padding: 0.75rem;
+      background: #e8f5e9;
+      border-radius: 8px;
+      margin-bottom: 1rem;
+      font-size: 0.9rem;
+      word-break: break-all;
+    }
+    .selected-folder strong {
+      color: #2e7d32;
+    }
+    button {
+      width: 100%;
+      padding: 0.75rem 1rem;
+      font-size: 1rem;
+      font-weight: 500;
+      color: #fff;
+      background: #0066cc;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-bottom: 0.5rem;
+    }
+    button.secondary {
+      background: #666;
+    }
+    button.secondary:hover {
+      background: #555;
+    }
+    button.stop-btn {
+      background: #d32f2f;
+    }
+    button.stop-btn:hover {
+      background: #b71c1c;
+    }
+    button:hover { background: #0052a3; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .progress {
+      display: none;
+      margin-top: 1.5rem;
+      padding: 1rem;
+      background: #f5f5f5;
+      border-radius: 8px;
+    }
+    .progress.visible { display: block; }
+    .progress .spinner {
+      width: 32px;
+      height: 32px;
+      border: 3px solid #e0e0e0;
+      border-top-color: #0066cc;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin-bottom: 0.75rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .progress .msg { font-weight: 600; margin-bottom: 0.5rem; font-size: 1.15rem; color: #0066cc; }
+    .progress .progress-details { font-size: 0.95rem; color: #333; margin-bottom: 0.5rem; font-weight: 500; }
+    .progress .file { font-size: 0.85rem; color: #555; word-break: break-all; min-height: 1.4rem; padding: 0.25rem 0; }
+    .progress .bar {
+      height: 8px;
+      background: #e0e0e0;
+      border-radius: 4px;
+      overflow: hidden;
+      margin-top: 0.75rem;
+    }
+    .progress .bar-fill {
+      height: 100%;
+      background: #0066cc;
+      border-radius: 4px;
+      transition: width 0.2s ease;
+    }
+    .result {
+      display: none;
+      margin-top: 1.5rem;
+      padding: 1rem;
+      background: #e8f5e9;
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+    .result.visible { display: block; }
+    .result.error { background: #ffebee; }
+    .result ul { margin: 0.5rem 0 0 1.25rem; padding: 0; }
+    .error-msg { color: #c62828; margin-top: 1rem; }
+    .browser {
+      margin-bottom: 1rem;
+      padding: 1rem;
+      background: #f9f9f9;
+      border-radius: 8px;
+      max-height: 300px;
+      overflow-y: auto;
+      display: none;
+    }
+    .browser.visible { display: block; }
+    .browser-path {
+      font-size: 0.85rem;
+      color: #666;
+      margin-bottom: 0.75rem;
+      word-break: break-all;
+    }
+    .browser-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    .browser-list li {
+      padding: 0.5rem;
+      cursor: pointer;
+      border-radius: 4px;
+    }
+    .browser-list li:hover {
+      background: #e8e8e8;
+    }
+    .browser-list li::before {
+      content: "📁 ";
+    }
+  </style>
+</head>
+<body>
+  <h1>File Sorter</h1>
+  <p class="sub">Organize into Image (Men/Women, face, year), Video (year), Audio (year), Others.</p>
+
+  <form id="form">
+    <label for="path">Folder path</label>
+    <div class="input-group">
+      <input type="text" id="path" name="path" placeholder="/home/you/Photos" required>
+      <button type="button" id="browseBtn" class="secondary">Browse</button>
+    </div>
+    
+    <div id="selectedFolder" class="selected-folder" style="display: none;">
+      <strong>Selected:</strong> <span id="selectedPath"></span>
+    </div>
+    
+    <div id="browser" class="browser">
+      <div class="browser-path" id="browserPath"></div>
+      <ul class="browser-list" id="browserList"></ul>
+    </div>
+    
+    <div class="checkbox-group">
+      <input type="checkbox" id="groupByPerson" name="groupByPerson">
+      <label for="groupByPerson">Group photos by same person</label>
+    </div>
+    
+    <button type="submit" id="btn">Organize</button>
+    <button type="button" id="stopBtn" class="stop-btn" style="display: none;">Stop</button>
+  </form>
+
+  <div id="progress" class="progress">
+    <div class="spinner"></div>
+    <div class="msg" id="progress-msg">Organizing…</div>
+    <div class="progress-details">
+      <span id="progress-count">0 / 0 files</span>
+    </div>
+    <div class="file" id="progress-file"></div>
+    <div class="bar"><div class="bar-fill" id="bar-fill" style="width: 0%"></div></div>
+    <div class="percent" id="progress-percent" style="text-align: right; font-size: 0.8rem; color: #666; margin-top: 0.25rem;">0%</div>
+  </div>
+
+  <div id="result" class="result"></div>
+  <div id="error" class="result error error-msg" style="display: none;"></div>
+
+  <script>
+    const form = document.getElementById('form');
+    const pathInput = document.getElementById('path');
+    const btn = document.getElementById('btn');
+    const stopBtn = document.getElementById('stopBtn');
+    const browseBtn = document.getElementById('browseBtn');
+    const browser = document.getElementById('browser');
+    const browserPath = document.getElementById('browserPath');
+    const browserList = document.getElementById('browserList');
+    const selectedFolder = document.getElementById('selectedFolder');
+    const selectedPath = document.getElementById('selectedPath');
+    const groupByPersonCheck = document.getElementById('groupByPerson');
+    const progressEl = document.getElementById('progress');
+    const progressMsg = document.getElementById('progress-msg');
+    const progressFile = document.getElementById('progress-file');
+    const barFill = document.getElementById('bar-fill');
+    const progressCount = document.getElementById('progress-count');
+    const progressPercent = document.getElementById('progress-percent');
+    const resultEl = document.getElementById('result');
+    const errorEl = document.getElementById('error');
+
+    function updateSelectedFolder(path) {
+      if (path) {
+        selectedPath.textContent = path;
+        selectedFolder.style.display = 'block';
+      } else {
+        selectedFolder.style.display = 'none';
+      }
+    }
+
+    function showProgress(visible) {
+      progressEl.classList.toggle('visible', visible);
+      resultEl.classList.remove('visible');
+      resultEl.innerHTML = '';
+      errorEl.style.display = 'none';
+      stopBtn.style.display = visible ? 'block' : 'none';
+      btn.style.display = visible ? 'none' : 'block';
+    }
+
+    function showResult(data) {
+      progressEl.classList.remove('visible');
+      stopBtn.style.display = 'none';
+      btn.style.display = 'block';
+      if (data.error) {
+        errorEl.textContent = data.error;
+        errorEl.style.display = 'block';
+        return;
+      }
+      const r = data.result || {};
+      const outputPath = pathInput.value.trim();
+      let html = '<strong>✓ Done!</strong><br><br>';
+      html += '<strong>Output Location:</strong> ' + outputPath + '<br><br>';
+      html += '<strong>Summary:</strong><br>';
+      html += 'Moved: ' + (r.moved || 0) + ' &nbsp;|&nbsp; Skipped: ' + (r.skipped || 0) + ' &nbsp;|&nbsp; Errors: ' + (r.errors || 0);
+      if (r.persons_found) {
+        html += '<br>Unique persons found: ' + r.persons_found;
+      }
+      if (r.by_category) {
+        html += '<br><br><strong>By Category:</strong><ul>';
+        for (const [cat, count] of Object.entries(r.by_category)) {
+          if (count) html += '<li>' + cat + ': ' + count + ' files</li>';
+        }
+        html += '</ul>';
+      }
+      html += '<br><em>Files organized into subfolders: Image/, Video/, Audio/, Others/</em>';
+      resultEl.innerHTML = html;
+      resultEl.classList.add('visible');
+    }
+
+    function updateProgress(data) {
+      const total = data.total || 0;
+      const current = data.current || 0;
+      const percent = total > 0 ? Math.round((current / total) * 100) : 0;
+      const fileName = data.file || '';
+      
+      // Update progress bar and percentage
+      barFill.style.width = percent + '%';
+      progressPercent.textContent = (total > 0 && current > 0) ? percent + '%' : '';
+      
+      // Determine which phase we're in
+      if (total > 0 && current > 0) {
+        // Active file processing phase
+        progressMsg.textContent = '🔄 Organizing… ' + percent + '%';
+        progressCount.textContent = '📊 ' + current + ' / ' + total + ' files processed';
+        progressFile.textContent = '📄 Processing: ' + fileName;
+      } else if (fileName.includes('Loading') || fileName.includes('model')) {
+        // Loading AI model phase
+        progressMsg.textContent = '⏳ Loading AI Model…';
+        progressCount.textContent = 'This may take a moment on first run';
+        progressFile.textContent = fileName;
+      } else if (fileName.includes('Analyzing') || fileName.includes('face') || fileName.includes('grouping')) {
+        // Face analysis/grouping phase
+        progressMsg.textContent = '👤 Analyzing Faces…';
+        progressCount.textContent = 'Grouping photos by person';
+        progressFile.textContent = fileName;
+      } else if (fileName.includes('Found') || fileName.includes('Scanning')) {
+        // Scanning directory phase
+        progressMsg.textContent = '🔍 Scanning…';
+        progressCount.textContent = fileName;
+        progressFile.textContent = '';
+      } else if (total > 0) {
+        // Found files but not yet processing
+        progressMsg.textContent = '⏳ Preparing…';
+        progressCount.textContent = 'Ready to process ' + total + ' files';
+        progressFile.textContent = fileName;
+      } else {
+        // Initial starting phase
+        progressMsg.textContent = '⏳ Starting…';
+        progressCount.textContent = data.message || 'Initializing…';
+        progressFile.textContent = fileName;
+      }
+    }
+
+    function loadBrowser(path) {
+      fetch('/api/browse_folder?path=' + encodeURIComponent(path || ''))
+        .then(res => res.json())
+        .then(data => {
+          if (!data.ok) {
+            alert('Error: ' + (data.error || 'Failed to browse'));
+            return;
+          }
+          browserPath.textContent = 'Current: ' + data.current;
+          browserList.innerHTML = '';
+          
+          // Add parent directory option
+          const parent = data.current.split('/').slice(0, -1).join('/') || '/';
+          if (parent !== data.current) {
+            const li = document.createElement('li');
+            li.textContent = '.. (parent)';
+            li.style.fontWeight = 'bold';
+            li.onclick = () => loadBrowser(parent);
+            browserList.appendChild(li);
+          }
+          
+          // Add "Select this folder" button
+          const selectLi = document.createElement('li');
+          selectLi.textContent = '✓ Select this folder';
+          selectLi.style.fontWeight = 'bold';
+          selectLi.style.color = '#0066cc';
+          selectLi.onclick = () => {
+            pathInput.value = data.current;
+            updateSelectedFolder(data.current);
+            browser.classList.remove('visible');
+          };
+          browserList.insertBefore(selectLi, browserList.firstChild);
+          
+          // Add directories
+          data.dirs.forEach(dir => {
+            const li = document.createElement('li');
+            li.textContent = dir.name;
+            li.onclick = () => loadBrowser(dir.path);
+            li.ondblclick = () => {
+              pathInput.value = dir.path;
+              updateSelectedFolder(dir.path);
+              browser.classList.remove('visible');
+            };
+            browserList.appendChild(li);
+          });
+        })
+        .catch(err => {
+          alert('Error browsing: ' + err.message);
+        });
+    }
+
+    let pollId = null;
+    function pollStatus() {
+      fetch('/api/status')
+        .then(res => res.json())
+        .then(data => {
+          updateProgress(data);
+          if (!data.running) {
+            if (pollId) clearInterval(pollId);
+            pollId = null;
+            btn.disabled = false;
+            showResult(data);
+            return;
+          }
+        })
+        .catch(() => {});
+    }
+
+    pathInput.addEventListener('input', function() {
+      updateSelectedFolder(pathInput.value.trim());
+    });
+
+    browseBtn.addEventListener('click', function() {
+      browser.classList.toggle('visible');
+      if (browser.classList.contains('visible')) {
+        const currentPath = pathInput.value.trim() || '';
+        loadBrowser(currentPath);
+      }
+    });
+
+    stopBtn.addEventListener('click', function() {
+      if (confirm('Are you sure you want to stop the organization?')) {
+        stopBtn.disabled = true;
+        fetch('/api/stop', {
+          method: 'POST'
+        })
+          .then(res => res.json())
+          .then(data => {
+            if (data.ok) {
+              progressMsg.textContent = 'Stopped by user';
+              showProgress(false);
+              btn.disabled = false;
+            }
+            stopBtn.disabled = false;
+          })
+          .catch(err => {
+            alert('Error stopping: ' + err.message);
+            stopBtn.disabled = false;
+          });
+      }
+    });
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      const path = pathInput.value.trim();
+      if (!path) return;
+      const groupByPerson = groupByPersonCheck.checked;
+      btn.disabled = true;
+      browser.classList.remove('visible');
+      showProgress(true);
+      updateProgress({ message: 'Starting…', current: 0, total: 0 });
+
+      fetch('/api/organize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: path, groupByPerson: groupByPerson })
+      })
+        .then(res => res.json())
+        .then(data => {
+          if (!data.ok) {
+            btn.disabled = false;
+            showProgress(false);
+            errorEl.textContent = data.error || 'Failed to start';
+            errorEl.style.display = 'block';
+            return;
+          }
+          pollId = setInterval(pollStatus, 150);
+          pollStatus();
+        })
+        .catch(err => {
+          btn.disabled = false;
+          showProgress(false);
+          errorEl.textContent = 'Request failed: ' + err.message;
+          errorEl.style.display = 'block';
+        });
+    });
+  </script>
+</body>
+</html>
